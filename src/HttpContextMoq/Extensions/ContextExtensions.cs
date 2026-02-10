@@ -2,34 +2,50 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
+
 using Moq;
 
 namespace HttpContextMoq.Extensions;
 
 public static class ContextExtensions
 {
-    public static HttpContextMock SetupUrl(this HttpContextMock httpContextMock, string url)
+    public static HttpContextMock SetupUrl(this HttpContextMock httpContextMock, string url, string basePath = "")
     {
         var uri = new Uri(url);
 
         httpContextMock.RequestMock.Mock.Setup(x => x.Protocol).Returns("HTTP/1.1");
         httpContextMock.RequestMock.Mock.Setup(x => x.IsHttps).Returns(uri.Scheme == "https");
         httpContextMock.RequestMock.Mock.Setup(x => x.Scheme).Returns(uri.Scheme);
-        if ((uri.Scheme == "https" && uri.Port != 443) || (uri.Scheme == "http" && uri.Port != 80))
-        {
-            httpContextMock.RequestMock.Mock.Setup(x => x.Host).Returns(new HostString(uri.Host, uri.Port));
-        }
-        else
+        if (uri.IsDefaultPort)
         {
             httpContextMock.RequestMock.Mock.Setup(x => x.Host).Returns(new HostString(uri.Host));
         }
+        else
+        {
+            httpContextMock.RequestMock.Mock.Setup(x => x.Host).Returns(new HostString(uri.Host, uri.Port));
+        }
 
-        httpContextMock.RequestMock.Mock.Setup(x => x.PathBase).Returns(string.Empty);
-        httpContextMock.RequestMock.Mock.Setup(x => x.Path).Returns(uri.AbsolutePath);
+        // Updating Path with existed Basepath
+        string absolutePath = uri.AbsolutePath;
+        if (!String.IsNullOrWhiteSpace(basePath) && basePath != "/")
+        {
+            if (absolutePath.StartsWith(basePath))
+            {
+                absolutePath = uri.AbsolutePath.Remove(0, basePath.Length);
+                if (absolutePath == String.Empty)
+                {
+                    absolutePath = "/";
+                }
+            }
+        }
+
+        httpContextMock.RequestMock.Mock.Setup(x => x.PathBase).Returns(basePath);
+        httpContextMock.RequestMock.Mock.Setup(x => x.Path).Returns(absolutePath);
 
         var queryString = QueryString.FromUriComponent(uri);
         httpContextMock.RequestMock.Mock.Setup(x => x.QueryString).Returns(queryString);
@@ -38,7 +54,7 @@ public static class ContextExtensions
         httpContextMock.RequestMock.Query = new QueryCollectionFake(queryDictionary);
 
         var requestFeature = new Mock<IHttpRequestFeature>();
-        requestFeature.Setup(x => x.RawTarget).Returns(uri.PathAndQuery);
+        requestFeature.Setup(x => x.RawTarget).Returns(absolutePath + queryString);
         httpContextMock.FeaturesMock.Mock.Setup(x => x.Get<IHttpRequestFeature>()).Returns(requestFeature.Object);
 
         return httpContextMock;
