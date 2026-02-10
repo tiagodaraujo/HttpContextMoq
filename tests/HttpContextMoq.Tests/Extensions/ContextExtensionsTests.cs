@@ -3,12 +3,17 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+
 using FluentAssertions;
+
 using HttpContextMoq.Extensions;
+
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
+
 using Xunit;
 
 namespace HttpContextMoq.Tests.Extensions;
@@ -83,6 +88,41 @@ public class ContextExtensionsTests
         request.QueryString.ToString().Should().Be(queryString);
         request.Query.Should().BeEquivalentTo(queryDictionary);
         requestFeature.RawTarget.Should().Be(path + queryString);
+
+        request.GetDisplayUrl().Should().Be(string.Concat(new string[] { scheme, Uri.SchemeDelimiter, host, String.Empty, path, queryString }));
+    }
+
+    [Theory]
+    [InlineData("https://localhost/base", true, "https", "localhost", "/base", "/", "")]
+    [InlineData("http://localhost:80/base", false, "http", "localhost", "/base", "/", "")]
+    [InlineData("https://localhost:443/base", true, "https", "localhost", "/base", "/", "")]
+    [InlineData("https://localhost/base/path", true, "https", "localhost", "/base", "/path", "")]
+    [InlineData("https://localhost:123/base/path?query=asd", true, "https", "localhost:123", "/base", "/path", "?query=asd")]
+    [InlineData("https://localhost/base/?query", true, "https", "localhost", "/base", "/", "?query")]
+    public void SetupUrl_WithBasePath_WhenUrlIsValid_RequestShouldBeMocked(string url, bool isHttps, string scheme, string host, string basePath, string path, string queryString)
+    {
+        // Arrange
+        var context = new HttpContextMock();
+        var queryDictionary = QueryHelpers.ParseQuery(queryString);
+
+        // Act
+        context.SetupUrl(url, basePath);
+
+        HttpRequestMock request = context.Request as HttpRequestMock;
+        var requestFeature = context.Features.Get<IHttpRequestFeature>();
+
+        // Assert
+        request.IsHttps.Should().Be(isHttps);
+        request.Scheme.Should().Be(scheme);
+        request.Host.ToString().Should().Be(host);
+        request.PathBase.ToString().Should().Be(basePath);
+        request.Path.ToString().Should().Be(path);
+        request.QueryString.ToString().Should().Be(queryString);
+        request.Query.Should().BeEquivalentTo(queryDictionary);
+
+        requestFeature.RawTarget.Should().Be(path + queryString);
+
+        request.GetDisplayUrl().Should().Be(string.Concat(new string[] { scheme, Uri.SchemeDelimiter, host, basePath, path, queryString }));
     }
 
     [Fact]
