@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipelines;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
@@ -84,6 +85,9 @@ public class HttpResponseMockTests
             ),
             //Methods
             new MethodInvokeUnitTest<HttpResponseMock, HttpResponse>(
+                t => t.CompleteAsync()
+            ),
+            new MethodInvokeUnitTest<HttpResponseMock, HttpResponse>(
                 t => t.OnCompleted(It.IsAny<Func<Task>>())
             ),
             new MethodInvokeUnitTest<HttpResponseMock, HttpResponse>(
@@ -103,6 +107,12 @@ public class HttpResponseMockTests
             ),
             new MethodInvokeUnitTest<HttpResponseMock, HttpResponse>(
                 t => t.RegisterForDispose(It.IsAny<IDisposable>())
+            ),
+            new MethodInvokeUnitTest<HttpResponseMock, HttpResponse>(
+                t => t.RegisterForDisposeAsync(It.IsAny<IAsyncDisposable>())
+            ),
+            new MethodInvokeUnitTest<HttpResponseMock, HttpResponse>(
+                t => t.StartAsync(It.IsAny<CancellationToken>())
             )
         }.ToData();
 }
