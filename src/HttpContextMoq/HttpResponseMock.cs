@@ -111,4 +111,12 @@ public class HttpResponseMock : HttpResponse, IContextMocks<HttpResponse>
     public override void Redirect(string location, bool permanent) => this.Mock.Object.Redirect(location, permanent);
 
     public override void RegisterForDispose(IDisposable disposable) => this.Mock.Object.RegisterForDispose(disposable);
+
+#if NETCOREAPP3_0_OR_GREATER
+    public override Task CompleteAsync() => this.Mock.Object.CompleteAsync();
+
+    public override void RegisterForDisposeAsync(IAsyncDisposable disposable) => this.Mock.Object.RegisterForDisposeAsync(disposable);
+
+    public override Task StartAsync(System.Threading.CancellationToken cancellationToken = default) => this.Mock.Object.StartAsync(cancellationToken);
+#endif
 }
